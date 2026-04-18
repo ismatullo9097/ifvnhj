@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="tg">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>J.A.R.V.I.S. AI Interface</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --iron-blue: #00fbff;
+            --dark-blue: #001a1c;
+            --glow: 0 0 15px #00fbff;
+        }
+
+        body {
+            background-color: #020b10;
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Orbitron', sans-serif;
+            color: var(--iron-blue);
+            overflow: hidden;
+            background: radial-gradient(circle, #051923 0%, #020b10 100%);
+        }
+
+        /* Эффекти HUD дар замина */
+        .hud-bg {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border: 20px solid rgba(0, 251, 255, 0.05);
+            box-sizing: border-box;
+            pointer-events: none;
+        }
+
+        /* Arc Reactor - Қисми марказӣ */
+        .jarvis-container {
+            position: relative;
+            width: 300px;
+            height: 300px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+        }
+
+        .core {
+            width: 80px;
+            height: 80px;
+            background: radial-gradient(circle, #fff 0%, var(--iron-blue) 50%, transparent 100%);
+            border-radius: 50%;
+            box-shadow: var(--glow), 0 0 40px var(--iron-blue);
+            z-index: 10;
+            transition: 0.3s;
+        }
+
+        .ring {
+            position: absolute;
+            border-radius: 50%;
+            border: 2px solid var(--iron-blue);
+            box-shadow: var(--glow);
+        }
+
+        .ring-1 {
+            width: 160px; height: 160px;
+            border-style: dashed;
+            animation: rotate-clock 10s linear infinite;
+        }
+
+        .ring-2 {
+            width: 220px; height: 220px;
+            border-width: 4px;
+            border-color: rgba(0, 251, 255, 0.2);
+            border-top-color: var(--iron-blue);
+            animation: rotate-anti 5s linear infinite;
+        }
+
+        @keyframes rotate-clock { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        @keyframes rotate-anti { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+
+        /* Матни ҳолат */
+        #status-text {
+            margin-top: 50px;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            text-shadow: var(--glow);
+            font-size: 14px;
+            text-align: center;
+            max-width: 80%;
+        }
+
+        .btn-start {
+            margin-top: 30px;
+            background: transparent;
+            border: 1px solid var(--iron-blue);
+            color: var(--iron-blue);
+            padding: 10px 30px;
+            font-family: 'Orbitron';
+            cursor: pointer;
+            box-shadow: inset 0 0 10px rgba(0, 251, 255, 0.2);
+            transition: 0.3s;
+        }
+
+        .btn-start:hover {
+            background: var(--iron-blue);
+            color: #000;
+            box-shadow: var(--glow);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="hud-bg"></div>
+
+    <div class="jarvis-container" onclick="startJarvis()">
+        <div class="ring ring-1"></div>
+        <div class="ring ring-2"></div>
+        <div class="core" id="core-circle"></div>
+    </div>
+
+    <div id="status-text">Система ХОМӮШ аст. Барои фаъолсозӣ пахш кунед.</div>
+    <button class="btn-start" onclick="startJarvis()">INITIALIZE SYSTEM</button>
+
+    <script>
+        const statusText = document.getElementById('status-text');
+        const core = document.getElementById('core-circle');
+
+        // Функсияи гап задани Ҷарвис
+        function speak(text) {
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'ru-RU'; // Ё 'en-US'
+            utterance.pitch = 0.8; // Овози пасттар ва ҷиддӣ
+            utterance.rate = 1;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function startJarvis() {
+            const recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+            recognition.lang = 'ru-RU'; // Система бо русӣ беҳтар мефаҳмад
+
+            recognition.onstart = () => {
+                statusText.innerText = "Система ГӮШ карда истодааст...";
+                core.style.boxShadow = "0 0 60px #ff0000"; // Ранги сурх ҳангоми гӯш кардан
+            };
+
+            recognition.onresult = async (event) => {
+                const command = event.results[0][0].transcript;
+                statusText.innerText = "Шумо гуфтед: " + command;
+                core.style.boxShadow = "0 0 60px var(--iron-blue)";
+
+                // Дар ин ҷо мо ба сервери Python (Gemini AI) пайваст мешавем
+                try {
+                    const response = await fetch('http://localhost:5000/ask', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ message: command })
+                    });
+                    const data = await response.json();
+                    
+                    statusText.innerText = "Ҷарвис: " + data.reply;
+                    speak(data.reply);
+                } catch (error) {
+                    statusText.innerText = "Хатогӣ: Сервери AI фаъол нест.";
+                    speak("Система офлайн. Пожалуйста, запустите сервер.");
+                }
+            };
+
+            recognition.onerror = () => {
+                statusText.innerText = "Хатогӣ дар шинохти овоз.";
+            };
+
+            recognition.start();
+        }
+    </script>
+</body>
+</html>
